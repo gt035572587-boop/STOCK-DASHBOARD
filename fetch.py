@@ -120,8 +120,9 @@ def tw_stock(sid, name):
         sh_map[x["date"]] = x.get("ShortSaleTodayBalance")
         lim = x.get("MarginPurchaseLimit") or lim
     chip = {"f": f, "t": t, "d": d, "mg": ffill(dates, mg_map, 0), "sh": ffill(dates, sh_map, 0)}
+    asof = {"price": dates[-1], "inst": max(per) if per else None, "margin": max(mg_map) if mg_map else None}
     return {"id": sid, "name": name, "cur": "TWD", "data": rows, "chip": chip, "major": tw_major(sid),
-            "risk": tw_risk(sid, dates, lim)}
+            "risk": tw_risk(sid, dates, lim), "asof": asof}
 
 
 def tw_risk(sid, dates, lim):
@@ -450,15 +451,24 @@ def telegram(text):
 def main():
     if not TOKEN:
         log("警告：沒有 FINMIND_TOKEN，會用未登入的較低次數限制")
-    stocks = [s for s in (tw_stock(i, n) for i, n in CFG["tw_stocks"]) if s]
-    stocks += [s for s in (us_stock(i, n) for i, n in CFG["us_stocks"]) if s]
-    stocks += [s for s in (commodity(*c) for c in CFG.get("commodities", [])) if s]
+    failed = []
+
+    def keep(s, label):
+        if not s:
+            failed.append(label)
+        return s
+
+    stocks = [s for s in (keep(tw_stock(i, n), n) for i, n in CFG["tw_stocks"]) if s]
+    stocks += [s for s in (keep(us_stock(i, n), n) for i, n in CFG["us_stocks"]) if s]
+    stocks += [s for s in (keep(commodity(*c), c[1]) for c in CFG.get("commodities", [])) if s]
     mk, night = market()
     etf_list, flow = etfs(mk["dates"])
     mk["EF"] = flow
     lamp = CFG["tw_econ"]["lamp"]
     data = {
         "updated": NOW.strftime("%Y-%m-%d %H:%M"),
+        "updated_at": NOW.isoformat(timespec="seconds"),
+        "failed": failed,
         "stocks": stocks,
         "market": mk,
         "risk": risk(night),
