@@ -93,6 +93,26 @@ textarea{min-height:110px;font-size:14px;font-family:ui-monospace,Menlo,monospac
 input[type=file]{font-size:15px;max-width:100%}
 .btn{margin-top:14px;font:inherit;font-weight:600;border:0;border-radius:10px;background:var(--ink);color:var(--bg);padding:0 22px;min-height:46px;cursor:pointer}
 .msg{font-size:14px;margin-top:10px;min-height:1.4em}
+.rk{display:inline-block;font-size:13px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap;color:#fff}
+.rk0{background:var(--down)}.rk1{background:var(--m60)}.rk2{background:var(--up)}
+.sc{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.sc i{width:10px;height:10px;border-radius:50%;display:inline-block;background:var(--rule)}
+.sc.s0 i{background:var(--down)}.sc.s1 i{background:var(--m60)}.sc.s2 i{background:var(--up)}
+.sc small{color:var(--mute);font-size:13px}
+.tot{font-weight:800;font-size:18px;font-variant-numeric:tabular-nums}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:12px 0}
+.rule{border:1px solid var(--rule);border-left-width:6px;border-radius:10px;padding:10px 12px;background:var(--panel);font-size:14px}
+.rule.l0{border-left-color:var(--down)}.rule.l1{border-left-color:var(--m60)}.rule.l2{border-left-color:var(--up)}
+.rule b{display:block;font-size:16px;margin-bottom:4px}.rule p{margin:4px 0 0}
+details.how{margin:6px 0 4px;font-size:14px}details.how summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
+details.how ul{margin:4px 0 8px;padding-left:20px}
+.watch{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+@media(max-width:600px){.stack.rtab tr{grid-template-columns:minmax(0,1fr)}.stack.rtab td{white-space:normal;align-items:baseline}.rtab .sc{white-space:normal;justify-content:flex-end;text-align:right}}
+.stl{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:center}
+@media(min-width:900px){.stl{grid-template-columns:minmax(260px,380px) minmax(0,1fr)}.stl .groups{grid-template-columns:repeat(5,minmax(0,1fr))!important}}
+.stl .tl span{display:block}
+.stl .groups{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.stl .grp small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
 .qf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}
 .qf input{flex:1 1 240px;width:auto;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--mute);border-radius:10px;padding:0 12px;min-height:46px}
 .qf .btn{margin:0}
@@ -185,6 +205,7 @@ footer{font-size:13px;color:var(--mute)}
 
     <!-- 技術分析 -->
     <section id="v-tech" class="grid" hidden>
+      <div class="stl" id="stl"></div>
       <div>
         <div class="ctrl"><div class="seg" id="ranges"></div><div class="seg" id="types"></div></div>
         <div class="chips" id="overlays"></div>
@@ -228,9 +249,10 @@ footer{font-size:13px;color:var(--mute)}
 
     <!-- 選股 -->
     <section id="v-screen" hidden>
+      <div id="riskscan"></div>
       <div class="auto" id="auto"></div>
       <h3 class="ch">自訂條件</h3>
-      <div class="ctrl"><div class="seg" id="mkt"></div><div class="seg" id="mode"></div></div>
+      <div class="ctrl"><div class="seg" id="mkt"></div><div class="seg" id="mode"></div><div class="seg" id="volx" aria-label="量能門檻"></div></div>
       <div class="two">
         <div class="cgroup"><h3>技術面條件</h3><div class="chips" id="c-tech"></div></div>
         <div class="cgroup"><h3>籌碼面條件（台股）</h3><div class="chips" id="c-chip"></div></div>
@@ -357,7 +379,8 @@ const RANGES=[["1M","1個月",22],["3M","3個月",66],["6M","6個月",126],["1Y"
 const CR=[[20,"20日"],[60,"60日"],[120,"120日"]];
 const MAS=[[5,"MA5","週線","--m5"],[20,"MA20","月線","--m20"],[60,"MA60","季線","--m60"],[120,"MA120","半年線","--m120"]];
 const SUBS=[["kd","KD"],["rsi","RSI"],["macd","MACD"],["bias","乖離率"]];
-const S={view:"risk",stocks:[],cur:"2330",range:"6M",type:"k",ma:{5:1,20:1,60:1,120:0},bb:0,sub:"kd",cr:60,hover:null,mkt:"all",mode:"rank",conds:{f3:1,t3:1,ma60:1,vol:1,mgok:1},notify:3};
+const S={view:"risk",stocks:[],cur:"2330",range:"6M",type:"k",ma:{5:1,20:1,60:1,120:0},bb:0,sub:"kd",cr:60,hover:null,mkt:"all",mode:"rank",conds:{f3:1,t3:1,ma60:1,vol:1,mgok:1},notify:3,volx:1.5};
+try{const vx=+localStorage.getItem("stk-vx");if(vx===1.2||vx===1.5)S.volx=vx}catch(e){}
 
 const mkr=seed=>{let s=seed;const r=()=>(s=s*16807%2147483647)/2147483647;return[r,()=>Math.sqrt(-2*Math.log(r()||1e-9))*Math.cos(2*Math.PI*r())]};
 const twTick=p=>p>=1000?5:p>=500?1:p>=100?.5:p>=50?.1:.05;
@@ -392,7 +415,7 @@ function genMajor(st){
   return{br,wk,big,mon,dir};
 }
 if(REAL)REAL.stocks.forEach(x=>{if(!x.data||x.data.length<30)return;const tw=x.cur==="TWD";
-  const cm=x.kind==="cmd";S.stocks.push({id:x.id,name:x.name,cur:x.cur,pu:x.pu||"",mk:cm?"原物料":tw?"台股":"美股",unit:cm?"口":tw?"張":"股",sample:false,real:true,data:x.data.map(a=>({t:a[0],o:a[1],h:a[2],l:a[3],c:a[4],v:a[5]})),chip:x.chip||null,major:x.major||null})});
+  const cm=x.kind==="cmd";S.stocks.push({id:x.id,name:x.name,cur:x.cur,pu:x.pu||"",mk:cm?"原物料":tw?"台股":"美股",unit:cm?"口":tw?"張":"股",sample:false,real:true,data:x.data.map(a=>({t:a[0],o:a[1],h:a[2],l:a[3],c:a[4],v:a[5]})),chip:x.chip||null,major:x.major||null,risk:x.risk||null})});
 if(REAL&&S.stocks.length&&!S.stocks.some(x=>x.id===S.cur))S.cur=S.stocks[0].id;
 if(!REAL)SAMPLES.forEach(([id,name,cur,seed,p0,vol,drift,v0])=>{const st={id,name,cur,seed,p0,vol,drift,v0,mk:cur==="TWD"?"台股":"美股",unit:cur==="TWD"?"張":"股",sample:true};st.data=gen(st);if(cur==="TWD"){st.chip=genChip(st);st.major=genMajor(st)}S.stocks.push(st)});
 const M=REAL?REAL.market:(()=>{const tw=S.stocks.filter(x=>x.chip),[,g]=mkr(99),o={F:[],FX:[],SF:[],ST:[],SD:[],EF:[],taiex:[],mg:[],sh:[],pcr:[],maint:[]};let fut=-26000,fx=31.4,ix=21000,mg=7e6,sh=3e5,mt=165;
@@ -471,7 +494,7 @@ const CONDS=[
   ["rsi","RSI 強勢區 50–70","t",(st,I,i)=>I.R[i]>=50&&I.R[i]<=70],
   ["rsilow","RSI 超賣 < 30","t",(st,I,i)=>I.R[i]!=null&&I.R[i]<30],
   ["macd","5日內 MACD 柱翻紅","t",(st,I,i)=>crossUp(I.DIF,I.SIG,i,5)],
-  ["vol","成交量 > 5日均量 1.5 倍","t",(st,I,i)=>i>0&&I.vma5[i-1]!=null&&st.data[i].v>1.5*I.vma5[i-1]],
+  ["vol","成交量 > 5日均量 1.5 倍","t",(st,I,i)=>i>0&&I.vma5[i-1]!=null&&st.data[i].v>S.volx*I.vma5[i-1]],
   ["bbup","突破布林上軌","t",(st,I,i)=>I.UP[i]!=null&&st.data[i].c>I.UP[i]],
   ["hi20","創 20 日新高","t",(st,I,i)=>i>=20&&st.data[i].c>=Math.max(...st.data.slice(i-19,i+1).map(x=>x.c))],
   ["f3","外資連買 3 天以上","c",st=>!!st.chip&&streak(st.chip.f)>=3],
@@ -577,7 +600,18 @@ function renderInfo(){
   $("#info").innerHTML=`<span><b>${x.t}</b></span><span><em>開</em> ${fp(x.o)}</span><span><em>高</em> ${fp(x.h)}</span><span><em>低</em> ${fp(x.l)}</span><span><em>收</em> <b class="${cls(ch)}">${fp(x.c)} (${pct(ch)})</b></span><span><em>量</em> ${fv(x.v)}${esc(st.unit||"")}</span>`+
     MAS.filter(([n])=>S.ma[n]).map(([n,a,,c])=>`<span><em style="color:var(${c})">${a}</em> ${fp(I.ma[n][i])}</span>`).join("")+(S.bb?`<span><em style="color:var(--m120)">布林</em> ${fp(I.UP[i])} / ${fp(I.LO[i])}</span>`:"");
 }
+/* ---------- 個股燈號（用 5 維度風險評分） ---------- */
+function renderStockLight(){
+  const st=curSt(),el=$("#stl");if(!st||st.data.length<20){el.innerHTML="";return}
+  const r=riskScore(st);if(r.total==null){el.innerHTML="";return}
+  const lv=r.lv,name=["低風險","中風險","高風險"][lv],act=["標準進場","減半試單","嚴禁重倉／觀望"][lv],
+    tip=[`倉位 15%–20%，停損參考 20MA ${fp(r.ma20)} 或 ${fp(r.stop)}`,`倉位減半 8%–10%，等回測 5MA／10MA 量縮止穩再分批`,`不追價，最多 5% 短打，跌破 5MA／10MA 無條件出場`][lv],
+    gtxt=["安全","注意","危險"];
+  el.innerHTML=`<div class="tl"><div class="box">${[2,1,0].map(k=>`<i class="${k===lv?"on":""}" style="${k===lv?`background:${LV[k][2]};color:${LV[k][2]}`:""}"></i>`).join("")}</div>
+    <div><span class="note" style="margin:0">個股燈號　${r.total} 分／10${r.known<5?`（${r.known}/5 項${r.known<4?"，僅供參考":""}）`:""}</span><b style="color:${LV[lv][1]}">${name}</b><span style="font-size:15px;font-weight:600">${act}</span><span style="font-size:14px;color:var(--mute)">${tip}</span></div></div>
+    <div class="groups">${r.dims.map(([s,v],k)=>`<div class="grp"><span class="dot" style="background:${s==null?"var(--rule)":LV[s][1]}"></span>${DIMN[k]}<b>${s==null?"沒有資料":gtxt[s]}</b><small>${esc(v)}</small></div>`).join("")}</div>`}
 function renderTech(){
+  renderStockLight();
   seg($("#ranges"),RANGES.map(r=>[r[0],r[1]]),S.range,"r");seg($("#types"),[["k","K線"],["line","折線"]],S.type,"t");seg($("#subsel"),SUBS,S.sub,"s");
   $("#overlays").innerHTML=MAS.map(([n,a,b,c])=>`<button type="button" class="chip" data-m="${n}" aria-pressed="${!!S.ma[n]}"><i style="background:var(${c})"></i>${a} ${b}</button>`).join("")+`<button type="button" class="chip" data-m="bb" aria-pressed="${!!S.bb}"><i style="background:var(--m120);height:8px;opacity:.6"></i>布林通道</button>`;
   renderInfo();
@@ -616,7 +650,73 @@ function renderChip(){
   if(ratio>20)sg.push(["u",`券資比 ${ratio.toFixed(0)}% 偏高，有軋空可能`]);if(sh5>0&&pc5>0)sg.push(["u","股價漲、融券增加：空方加碼，潛在軋空"]);
   $("#csig").innerHTML=sg.map(([c,t])=>`<li class="${c}">${t}</li>`).join("")||"<li>籌碼沒有明顯變化。</li>";
 }
+/* ---------- 風險評分（5 維度，各 0–2 分，滿分 10） ---------- */
+const RSK={atr:[3,4.5],bias60:[8,15],margin:[15,25],dayt:[35,50],futShort:30000,futAdd:10000,volJump:1.5,earnDays:10,
+  deadlines:["03-31","05-15","08-14","11-14"]};// 財報法定公告期限（一般公司）
+const LVL=[["低風險｜標準進場","rk0"],["中風險｜減半試單","rk1"],["高風險｜嚴禁重倉／觀望","rk2"]];
+const lvOf=t=>t<=3?0:t<=6?1:2;
+const qtl=(a,q)=>{const b=[...a].sort((x,y)=>x-y),i=(b.length-1)*q,lo=Math.floor(i);return b[lo]+(b[Math.ceil(i)]-b[lo])*(i-lo)};
+function atr14(d){const n=d.length;if(n<15)return null;let s=0;for(let i=n-14;i<n;i++){const p=d[i-1].c;s+=Math.max(d[i].h-d[i].l,Math.abs(d[i].h-p),Math.abs(d[i].l-p))}return s/14}
+const stdv=a=>{const m=a.reduce((x,y)=>x+y,0)/a.length;return Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/a.length)};
+let MKR=null;
+function mktRisk(){if(MKR)return MKR;const tx=M.taiex||[],n=tx.length;if(n<61)return MKR={s:null,v:"大盤資料不足"};
+  const m20=sma(tx,20),m60=sma(tx,60),c=tx[n-1],ret=tx.slice(1).map((v,i)=>v/tx[i]-1),v10=stdv(ret.slice(-10)),v60=stdv(ret.slice(-60)),F=M.F||[],f=F.at(-1),f5=F.length>5?F.at(-1)-F.at(-6):0;
+  const above=[1,2,3].every(k=>tx[n-k]>=m20[n-k]),futOk=f==null||(f>-RSK.futShort&&f5>-RSK.futAdd),jump=v60>0&&v10>RSK.volJump*v60;
+  let s,v;if(c<m60[n-1]||jump){s=2;v=c<m60[n-1]?"指數跌破季線":"波動急升"}else if(above&&futOk){s=0;v="站穩月線"}else{s=1;v=!above?"月線附近震盪":"外資期貨偏空"}
+  return MKR={s,v,c,m20:m20[n-1],m60:m60[n-1],f,f5,v10,v60}}
+function daysToDeadline(t){const y=+t.slice(0,4),now=Date.parse(t);let best=null;for(const yy of[y,y+1])for(const md of RSK.deadlines){const k=Math.round((Date.parse(`${yy}-${md}`)-now)/864e5);if(k>=0&&(best==null||k<best))best=k}return best}
+const RS=new WeakMap();
+function riskScore(st){if(RS.has(st))return RS.get(st);const d=st.data,n=d.length,c=d[n-1].c,I=ind(st),tw=st.cur==="TWD",rk=st.risk||{},dims=[];
+  // 1 波動度
+  const a=atr14(d);if(a){const r=a/c*100;dims.push([r<RSK.atr[0]?0:r<=RSK.atr[1]?1:2,`ATR ${r.toFixed(1)}%`])}else dims.push([null,"資料不足"]);
+  // 2 技術位階
+  const m60=I.ma[60][n-1];if(m60){const b=(c/m60-1)*100;dims.push([b<RSK.bias60[0]?0:b<=RSK.bias60[1]?1:2,`季線乖離 ${b>=0?"+":""}${b.toFixed(1)}%`])}else dims.push([null,"資料不足"]);
+  // 3 籌碼擁擠度
+  let mu=null,dtr=null;if(st.chip&&rk.mlim>0)mu=st.chip.mg.at(-1)/rk.mlim*100;
+  if(rk.dt&&rk.dt.length){let sv=0,sd2=0,k=0;for(let j=rk.dt.length-1,i=n-1;j>=0&&k<5;j--){const t=rk.dt_dates[j];while(i>=0&&d[i].t>t)i--;if(i>=0&&d[i].t===t&&rk.dt[j]!=null&&d[i].v>0){sd2+=rk.dt[j];sv+=d[i].v;k++}}if(sv>0)dtr=sd2/sv*100}
+  if(mu==null&&dtr==null)dims.push([null,tw?"沒有融資／當沖資料":"美股沒有此資料"]);
+  else{const hi=(mu!=null&&mu>RSK.margin[1])||(dtr!=null&&dtr>RSK.dayt[1]),lo=(mu==null||mu<RSK.margin[0])&&(dtr==null||dtr<RSK.dayt[0]);
+    dims.push([hi?2:lo?0:1,[mu!=null?`融資使用率 ${mu.toFixed(1)}%`:"",dtr!=null?`當沖比 ${dtr.toFixed(0)}%`:""].filter(Boolean).join("、")])}
+  // 4 估值與財報
+  const per=(rk.per||[]).map(x=>x[1]),pos=per.filter(v=>v>0),last=per.at(-1),dd=daysToDeadline(d[n-1].t),soon=tw&&dd!=null&&dd<=RSK.earnDays;
+  if(!tw||!per.length)dims.push([soon?2:null,soon?`${dd} 天內財報截止`:tw?"沒有本益比資料":"美股沒有此資料"]);
+  else if(!(last>0))dims.push([2,"虧損（無本益比）"]);
+  else{const med=qtl(pos,.5),p75=qtl(pos,.75),cf=rk.cfo;let sc=last>p75?2:last>med?1:cf!=null&&cf<=0?1:0;if(soon)sc=2;
+    dims.push([sc,`PE ${last.toFixed(1)}（中位 ${med.toFixed(1)}）${soon?`、${dd} 天內財報截止`:cf!=null&&cf<=0?"、現金流為負":""}`])}
+  // 5 大盤環境
+  if(tw){const m=mktRisk();dims.push([m.s,m.v])}else dims.push([null,"美股不適用"]);
+  const known=dims.filter(x=>x[0]!=null),raw=known.reduce((x,y)=>x+y[0],0),total=known.length?Math.round(raw*5/known.length):null;
+  const r={dims,raw,known:known.length,total,lv:total==null?null:lvOf(total),atr:a,ma20:I.ma[20][n-1],stop:a?c-1.5*a:null};RS.set(st,r);return r}
+const DIMN=["波動度","技術位階","籌碼擁擠","估值財報","大盤環境"];
+function renderRiskScan(){
+  const rows=S.stocks.filter(x=>x.data.length>=20&&(S.mkt==="all"||(S.mkt==="tw"?x.cur==="TWD":x.cur==="USD"))).map(st=>({st,r:riskScore(st)})).filter(x=>x.r.total!=null)
+    .sort((a,b)=>(a.r.known<4)-(b.r.known<4)||a.r.total-b.r.total||b.r.known-a.r.known);
+  const watch=rows.filter(x=>x.r.lv===0&&x.r.known>=4).slice(0,8),m=mktRisk();
+  const cell=([s,v])=>`<span class="sc s${s??"x"}"><i></i>${s??"—"} <small>${esc(v)}</small></span>`;
+  $("#riskscan").innerHTML=`<h3 class="ch" style="margin-top:0;border-top:0;padding-top:0">風險評分掃描</h3>
+  <p class="note" style="margin:0 0 8px">五個維度各 0–2 分，合計 0–10 分，分數越低風險越低。大盤環境目前：<b>${esc(m.v)}</b>${m.c?`（加權 ${fp(m.c)}，月線 ${fp(m.m20)}，季線 ${fp(m.m60)}）`:""}。</p>
+  <p style="margin:0;font-weight:600">今日觀察名單（低風險，最多 8 檔）</p>
+  <div class="watch">${watch.map(({st,r})=>`<button type="button" class="hit full" data-id="${esc(st.id)}" data-go="tech"><b>${esc(st.name)}</b><small>${r.total} 分　停損參考 ${fp(Math.max(r.ma20||0,r.stop||0)||null)}</small></button>`).join("")||`<span class="note" style="margin:0">今天沒有低風險（0–3 分）的股票。</span>`}</div>
+  <div class="scroll"><table class="stack rtab"><thead><tr><th>股票</th><th>總分</th><th>等級</th>${DIMN.map(x=>`<th>${x}</th>`).join("")}<th>停損參考</th></tr></thead><tbody>`+
+  rows.map(({st,r})=>`<tr data-id="${esc(st.id)}"><td><b>${esc(st.name)}</b> <small style="color:var(--mute)">${esc(st.sample||st.real?st.id:"自訂")}</small></td><td data-l="總分"><span class="tot">${r.total}</span>${r.known<5?` <small style="color:var(--mute)">${r.known}/5 項${r.known<4?"，僅供參考":""}</small>`:""}</td><td data-l="等級"><span class="rk ${LVL[r.lv][1]}">${LVL[r.lv][0]}</span></td>${r.dims.map((x,k)=>`<td data-l="${DIMN[k]}">${cell(x)}</td>`).join("")}<td data-l="停損參考" title="20MA 與 收盤−1.5×ATR">${fp(r.ma20)} ／ ${fp(r.stop)}</td></tr>`).join("")+`</tbody></table></div>
+  <p class="note">停損參考：前者是 20MA，後者是收盤價減 1.5 倍 ATR。缺資料的項目不計分，總分按比例換算成 10 分制，並標示可算的項目數。財報日期用法定公告期限（3/31、5/15、8/14、11/14）推算，法說會日期沒有免費資料，請自行留意。</p>
+  <div class="rules">
+    <div class="rule l0"><b>0–3 分　低風險｜標準進場</b>基本面有撐、位階剛起漲、籌碼乾淨且波動可控。<p>可配置標準單筆倉位（例如總資金 15%–20%），以 20MA 或突破紅 K 低點（約 1.5 倍 ATR）為初始停損。</p></div>
+    <div class="rule l1"><b>4–6 分　中風險｜減半試單</b>趨勢偏多，但可能已有一段漲幅、波動較大或籌碼略顯分歧。<p>部位減半（總資金 8%–10%），不追盤中急拉，等回測 5MA 或 10MA 量縮止穩再分批切入。</p></div>
+    <div class="rule l2"><b>7–10 分　高風險｜嚴禁重倉／觀望</b>高乖離、高波動或散戶融資過熱，容易遇到獲利了結長黑回檔。<p>放棄追價或只用極小倉位（5% 以內）短打，跌破 5MA 或 10MA 無條件出場，絕不向下攤平。</p></div>
+  </div>
+  <details class="how"><summary>評分標準與使用建議</summary><ul>
+    <li>波動度：14 日 ATR ÷ 股價，小於 3% 得 0 分，3%–4.5% 得 1 分，大於 4.5% 得 2 分。</li>
+    <li>技術位階：對 60MA 的正乖離，小於 8% 得 0 分，8%–15% 得 1 分，大於 15% 得 2 分。</li>
+    <li>籌碼擁擠度：融資使用率小於 15% 且近 5 日當沖比小於 35% 得 0 分；融資大於 25% 或當沖比大於 50% 得 2 分；其他 1 分。</li>
+    <li>估值與財報：本益比在近 3 年中位數以下且營業現金流為正得 0 分；中位數到 75 分位得 1 分；高於 75 分位、虧損，或 10 天內到財報公告期限得 2 分。</li>
+    <li>大盤環境：加權指數連 3 天站在 20MA 之上且外資期貨淨空單少於 3 萬口、5 日未增加超過 1 萬口得 0 分；跌破 60MA 或 10 日波動率超過 60 日的 1.5 倍得 2 分；其他 1 分。</li>
+    <li>每天收盤後（約 15:30 法人與融資券資料更新後）看掃描結果，挑 3–8 檔觀察；隔天開盤前確認沒有跳空開高過多（開盤漲幅小於 3%）再進場。</li>
+    <li>成交量萎縮的盤整期，可把下方「量能門檻」從 1.5 倍改成 1.2 倍，避免完全掃不到標的。</li>
+  </ul></details>`}
 function renderScreen(){
+  renderRiskScan();
+  seg($("#volx"),[["1.5","量能 1.5 倍"],["1.2","量能 1.2 倍"]],S.volx,"vx");CONDS.find(c=>c[0]==="vol")[1]=`成交量 > 5日均量 ${S.volx} 倍`;
   renderAuto();
   seg($("#mkt"),[["all","全部"],["tw","台股"],["us","美股"]],S.mkt,"k");seg($("#mode"),[["rank","依符合數排序"],["all","只看全部符合"]],S.mode,"o");
   const chipsFor=g=>CONDS.filter(c=>c[2]===g).map(([k,l])=>`<button type="button" class="chip" data-c="${k}" aria-pressed="${!!S.conds[k]}">${l}</button>`).join("");
@@ -802,7 +902,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button,tr[data-i
   if(ds.n){S.notify=+ds.n;all();return}
   if(ds.id){S.cur=ds.id;if(ds.go){S.view=ds.go;window.scrollTo({top:0,behavior:"smooth"})}S.hover=null;try{localStorage.setItem("stk-cur",S.cur)}catch(er){}all();return}
   if(ds.r){S.range=ds.r;S.hover=null}else if(ds.t)S.type=ds.t;else if(ds.s)S.sub=ds.s;else if(ds.c&&b.classList.contains("chip"))S.conds[ds.c]=S.conds[ds.c]?0:1;else if(ds.c){S.cr=+ds.c;S.hover=null}
-  else if(ds.m){if(ds.m==="bb")S.bb=S.bb?0:1;else S.ma[ds.m]=S.ma[ds.m]?0:1}else if(ds.k)S.mkt=ds.k;else if(ds.o)S.mode=ds.o;
+  else if(ds.m){if(ds.m==="bb")S.bb=S.bb?0:1;else S.ma[ds.m]=S.ma[ds.m]?0:1}else if(ds.vx){S.volx=+ds.vx;try{localStorage.setItem("stk-vx",ds.vx)}catch(er){}}else if(ds.k)S.mkt=ds.k;else if(ds.o)S.mode=ds.o;
   else if(ds.del){S.stocks=S.stocks.filter(x=>x.id!==ds.del);if(!S.stocks.some(x=>x.id===S.cur))S.cur=S.stocks[0].id;saveMine();saveQ()}else return;
   all()});
 function hov(e){const svg=e.currentTarget,g=svg._g;if(!g)return;const r=svg.getBoundingClientRect(),k=Math.floor((e.clientX-r.left-g.L)/g.step),nk=k<0||k>=g.N?null:k;
@@ -840,18 +940,23 @@ async function fetchStock(id,cur){const start=ago(570);
   if(cur==="USD"){const rows=await fmGet("USStockPrice",id,start),n=(x,k)=>+(x[k]??x[k.toLowerCase()]);
     return{data:rows.map(x=>({t:x.date,o:n(x,"Open"),h:n(x,"High"),l:n(x,"Low"),c:n(x,"Close"),v:n(x,"Volume")||0})).filter(x=>x.c>0),chip:null}}
   const data=(await fmGet("TaiwanStockPrice",id,start)).filter(x=>x.close>0).map(x=>({t:x.date,o:x.open,h:x.max,l:x.min,c:x.close,v:Math.round(x.Trading_Volume/1000)}));
-  let chip=null;
+  let chip=null,risk=null;
   try{const[ins,mg]=await Promise.all([fmGet("TaiwanStockInstitutionalInvestorsBuySell",id,start),fmGet("TaiwanStockMarginPurchaseShortSale",id,start)]);
+    const[dtr,perR,cf]=await Promise.allSettled([fmGet("TaiwanStockDayTrading",id,ago(60)),fmGet("TaiwanStockPER",id,ago(3*366)),fmGet("TaiwanStockCashFlowsStatement",id,ago(500))]);
+    const dtm={};(dtr.value||[]).forEach(x=>dtm[x.date]=Math.round((x.Volume??x.volume??0)/1000));const tail=data.slice(-30).map(x=>x.t);
+    let cfo=null;(cf.value||[]).filter(x=>x.type==="CashFlowsFromOperatingActivities"||x.type==="NetCashInflowFromOperatingActivities").sort((a,b)=>a.date<b.date?-1:1).forEach(x=>cfo=x.value);
+    const ms=[...mg].sort((a,b)=>a.date<b.date?-1:1);let lim=null;ms.forEach(x=>lim=x.MarginPurchaseLimit||lim);
+    risk={mlim:lim,dt_dates:tail,dt:tail.map(t=>dtm[t]??null),per:(perR.value||[]).filter(x=>x.PER!=null).sort((a,b)=>a.date<b.date?-1:1).map(x=>[x.date,x.PER]),cfo};
     const per={};ins.forEach(x=>{(per[x.date]??={})[x.name]=Math.round((x.buy-x.sell)/1000)});
     const F=[],T=[],D=[];data.forEach(x=>{const p=per[x.t]||{};F.push((p.Foreign_Investor||0)+(p.Foreign_Dealer_Self||0));T.push(p.Investment_Trust||0);
       D.push("Dealer_self" in p||"Dealer_Hedging" in p?(p.Dealer_self||0)+(p.Dealer_Hedging||0):(p.Dealer||0))});
     const mm={},sm={};mg.forEach(x=>{mm[x.date]=x.MarginPurchaseTodayBalance;sm[x.date]=x.ShortSaleTodayBalance});
     const ff=m=>{let last=null;const o=data.map(x=>last=m[x.t]??last),first=o.find(v=>v!=null)??0;return o.map(v=>v??first)};
     if(ins.length)chip={f:F,t:T,d:D,mg:ff(mm),sh:ff(sm)}}catch(e){}
-  return{data,chip}}
+  return{data,chip,risk}}
 function loadQ(){try{return JSON.parse(localStorage.getItem("stk-q")||"[]")}catch(e){return[]}}
 function saveQ(){try{localStorage.setItem("stk-q",JSON.stringify(S.stocks.filter(x=>x.q).map(({id,name,cur})=>({id,name,cur}))))}catch(e){}}
-function addQ(id,name,cur,r){const tw=cur==="TWD",st={id,name,cur,mk:tw?"台股":"美股",unit:tw?"張":"股",sample:false,real:true,q:true,data:r.data,chip:r.chip,major:null};
+function addQ(id,name,cur,r){const tw=cur==="TWD",st={id,name,cur,mk:tw?"台股":"美股",unit:tw?"張":"股",sample:false,real:true,q:true,data:r.data,chip:r.chip,risk:r.risk||null,major:null};
   const i=S.stocks.findIndex(x=>x.id===id);if(i>=0)S.stocks[i]=st;else S.stocks.push(st);return st}
 $("#qform").addEventListener("submit",async e=>{e.preventDefault();const m=$("#qmsg"),raw=$("#q").value.trim();m.className="msg";if(!raw)return;
   const ex=S.stocks.find(x=>!x.q&&(x.id.toUpperCase()===raw.toUpperCase()||x.name===raw));
