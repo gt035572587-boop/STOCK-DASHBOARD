@@ -93,6 +93,11 @@ textarea{min-height:110px;font-size:14px;font-family:ui-monospace,Menlo,monospac
 input[type=file]{font-size:15px;max-width:100%}
 .btn{margin-top:14px;font:inherit;font-weight:600;border:0;border-radius:10px;background:var(--ink);color:var(--bg);padding:0 22px;min-height:46px;cursor:pointer}
 .msg{font-size:14px;margin-top:10px;min-height:1.4em}
+.qf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}
+.qf input{flex:1 1 240px;width:auto;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--mute);border-radius:10px;padding:0 12px;min-height:46px}
+.qf .btn{margin:0}
+.qf .msg{flex-basis:100%;margin:0;min-height:0}
+.qf .msg:empty{display:none}
 .mine{list-style:none;padding:0;margin:14px 0 0}
 .mine li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--rule);font-size:15px}
 .mine button{font:inherit;font-size:14px;background:none;border:1px solid var(--rule);color:var(--ink);border-radius:8px;padding:0 12px;min-height:38px;cursor:pointer}
@@ -154,6 +159,7 @@ footer{font-size:13px;color:var(--mute)}
     <div class="nav" id="nav" role="tablist" aria-label="功能"></div>
     <div class="alerts" id="alerts" role="status"></div>
     <div class="tabs" id="tabs" role="tablist" aria-label="股票"></div>
+    <form class="qf" id="qform" role="search"><input id="q" type="search" placeholder="輸入代號或名稱，如 2454、聯發科、AMD" autocomplete="off" enterkeyhint="search" aria-label="查股票"><button class="btn" type="submit">查詢</button><p class="msg" id="qmsg" role="status"></p></form>
     <div class="head">
       <div><p class="sym" id="sym"></p><h1 id="headline">載入中…</h1></div>
       <div class="quote"><div class="px" id="px"></div><div class="chg" id="chg"></div></div>
@@ -306,7 +312,7 @@ footer{font-size:13px;color:var(--mute)}
   <div class="wrap cols">
     <form id="form">
       <h3>加入自己的股票資料</h3>
-      <p>畫面上的股票都是程式產生的示範資料，不是真實股價。要看真實走勢，從證交所「個股日成交資訊」或 Yahoo 財經下載歷史股價 CSV，選檔或直接貼上即可，技術指標和選股條件都會自動算。</p>
+      <p id="impnote">畫面上的股票都是程式產生的示範資料，不是真實股價。要看真實走勢，從證交所「個股日成交資訊」或 Yahoo 財經下載歷史股價 CSV，選檔或直接貼上即可，技術指標和選股條件都會自動算。</p>
       <label for="nm">股票名稱</label>
       <input type="text" id="nm" placeholder="例如：2454 聯發科" autocomplete="off">
       <label for="file">CSV 檔案</label>
@@ -785,7 +791,7 @@ function drawGauge(){
 function all(){compute();renderNav();renderAlerts();if(["tech","chip","major","ai"].includes(S.view))stockHead();
   ({risk:renderRisk,tech:renderTech,chip:renderChip,major:renderMajor,screen:renderScreen,macro:renderMacro,econ:renderEcon,ai:renderAI})[S.view]();
   renderMine();drawAll()}
-function renderMine(){$("#mine").innerHTML=S.stocks.filter(x=>!x.sample&&!x.real).map(x=>`<li><span>${esc(x.name)}　<small>${x.data.length} 天</small></span><button type="button" data-del="${esc(x.id)}">刪除</button></li>`).join("")}
+function renderMine(){$("#mine").innerHTML=S.stocks.filter(x=>!x.sample&&(!x.real||x.q)).map(x=>`<li><span>${esc(x.name)}　<small>${x.data.length} 天</small></span><button type="button" data-del="${esc(x.id)}">刪除</button></li>`).join("")}
 
 /* ---------- events ---------- */
 document.addEventListener("click",e=>{const b=e.target.closest("button,tr[data-id]");if(!b)return;const ds=b.dataset;
@@ -797,7 +803,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button,tr[data-i
   if(ds.id){S.cur=ds.id;if(ds.go){S.view=ds.go;window.scrollTo({top:0,behavior:"smooth"})}S.hover=null;try{localStorage.setItem("stk-cur",S.cur)}catch(er){}all();return}
   if(ds.r){S.range=ds.r;S.hover=null}else if(ds.t)S.type=ds.t;else if(ds.s)S.sub=ds.s;else if(ds.c&&b.classList.contains("chip"))S.conds[ds.c]=S.conds[ds.c]?0:1;else if(ds.c){S.cr=+ds.c;S.hover=null}
   else if(ds.m){if(ds.m==="bb")S.bb=S.bb?0:1;else S.ma[ds.m]=S.ma[ds.m]?0:1}else if(ds.k)S.mkt=ds.k;else if(ds.o)S.mode=ds.o;
-  else if(ds.del){S.stocks=S.stocks.filter(x=>x.id!==ds.del);if(!S.stocks.some(x=>x.id===S.cur))S.cur="2330";saveMine()}else return;
+  else if(ds.del){S.stocks=S.stocks.filter(x=>x.id!==ds.del);if(!S.stocks.some(x=>x.id===S.cur))S.cur=S.stocks[0].id;saveMine();saveQ()}else return;
   all()});
 function hov(e){const svg=e.currentTarget,g=svg._g;if(!g)return;const r=svg.getBoundingClientRect(),k=Math.floor((e.clientX-r.left-g.L)/g.step),nk=k<0||k>=g.N?null:k;
   if(nk!==S.hover||S.hkey!==svg._key){S.hover=nk;S.hkey=svg._key;if(S.view==="tech")renderInfo();drawAll()}}
@@ -823,7 +829,49 @@ $("#form").addEventListener("submit",async e=>{e.preventDefault();const msg=$("#
     S.stocks.push({id,name,mk:"自訂",cur:"",unit:"",data});S.cur=id;S.view="tech";saveMine();
     msg.textContent=`已匯入 ${name}：${data.length} 天（${data[0].t} 至 ${data.at(-1).t}）`;$("#form").reset();all();window.scrollTo({top:0,behavior:"smooth"});
   }catch(err){msg.className="msg down";msg.textContent=typeof err==="string"?err:"讀取失敗，請確認是 CSV 文字檔。"}});
-if(REAL){$$(".banner.demo").forEach(b=>b.hidden=true);$("#src").textContent=`資料來源：FinMind、FRED。最後更新 ${REAL.updated}。本工具僅供學習參考，不構成投資建議。`;if(REAL.twEconManual)$("#econban").textContent="美國 CPI、PPI、非農、利率來自 FRED。台灣出口、PMI、景氣燈號與公布日期是手動填在 config.json 的數字（預設是範例），請依官方公告每月更新。"}
+
+/* ---------- 查股票：從 FinMind 即時抓一檔 ---------- */
+const FM="https://api.finmindtrade.com/api/v4/data";
+async function fmGet(ds,id,start){const q={dataset:ds};if(id)q.data_id=id;if(start)q.start_date=start;
+  const r=await fetch(FM+"?"+new URLSearchParams(q));if(!r.ok)throw new Error("http "+r.status);const j=await r.json();if(j.status!==200)throw new Error(j.msg||"FinMind");return j.data||[]}
+let INFO=null;async function twInfo(){if(!INFO){try{INFO=(await fmGet("TaiwanStockInfo")).filter(x=>x.stock_id&&x.stock_name)}catch(e){INFO=null;return[]}}return INFO}
+const ago=n=>{const t=new Date();t.setDate(t.getDate()-n);return ymd(t)};
+async function fetchStock(id,cur){const start=ago(570);
+  if(cur==="USD"){const rows=await fmGet("USStockPrice",id,start),n=(x,k)=>+(x[k]??x[k.toLowerCase()]);
+    return{data:rows.map(x=>({t:x.date,o:n(x,"Open"),h:n(x,"High"),l:n(x,"Low"),c:n(x,"Close"),v:n(x,"Volume")||0})).filter(x=>x.c>0),chip:null}}
+  const data=(await fmGet("TaiwanStockPrice",id,start)).filter(x=>x.close>0).map(x=>({t:x.date,o:x.open,h:x.max,l:x.min,c:x.close,v:Math.round(x.Trading_Volume/1000)}));
+  let chip=null;
+  try{const[ins,mg]=await Promise.all([fmGet("TaiwanStockInstitutionalInvestorsBuySell",id,start),fmGet("TaiwanStockMarginPurchaseShortSale",id,start)]);
+    const per={};ins.forEach(x=>{(per[x.date]??={})[x.name]=Math.round((x.buy-x.sell)/1000)});
+    const F=[],T=[],D=[];data.forEach(x=>{const p=per[x.t]||{};F.push((p.Foreign_Investor||0)+(p.Foreign_Dealer_Self||0));T.push(p.Investment_Trust||0);
+      D.push("Dealer_self" in p||"Dealer_Hedging" in p?(p.Dealer_self||0)+(p.Dealer_Hedging||0):(p.Dealer||0))});
+    const mm={},sm={};mg.forEach(x=>{mm[x.date]=x.MarginPurchaseTodayBalance;sm[x.date]=x.ShortSaleTodayBalance});
+    const ff=m=>{let last=null;const o=data.map(x=>last=m[x.t]??last),first=o.find(v=>v!=null)??0;return o.map(v=>v??first)};
+    if(ins.length)chip={f:F,t:T,d:D,mg:ff(mm),sh:ff(sm)}}catch(e){}
+  return{data,chip}}
+function loadQ(){try{return JSON.parse(localStorage.getItem("stk-q")||"[]")}catch(e){return[]}}
+function saveQ(){try{localStorage.setItem("stk-q",JSON.stringify(S.stocks.filter(x=>x.q).map(({id,name,cur})=>({id,name,cur}))))}catch(e){}}
+function addQ(id,name,cur,r){const tw=cur==="TWD",st={id,name,cur,mk:tw?"台股":"美股",unit:tw?"張":"股",sample:false,real:true,q:true,data:r.data,chip:r.chip,major:null};
+  const i=S.stocks.findIndex(x=>x.id===id);if(i>=0)S.stocks[i]=st;else S.stocks.push(st);return st}
+$("#qform").addEventListener("submit",async e=>{e.preventDefault();const m=$("#qmsg"),raw=$("#q").value.trim();m.className="msg";if(!raw)return;
+  const ex=S.stocks.find(x=>!x.q&&(x.id.toUpperCase()===raw.toUpperCase()||x.name===raw));
+  if(ex){S.cur=ex.id;S.view="tech";S.hover=null;m.textContent=`${ex.name} 已經在清單裡。`;all();return}
+  m.textContent="查詢中…";$("#qform button").disabled=true;
+  try{let id,name,cur;
+    if(/^\d{4,6}[A-Za-z]?$/.test(raw)){id=raw.toUpperCase();cur="TWD";const hit=(await twInfo()).find(x=>x.stock_id===id);name=hit?hit.stock_name:id}
+    else if(/^[A-Za-z][A-Za-z.\-]{0,7}$/.test(raw)){id=raw.toUpperCase();cur="USD";name=id}
+    else{const list=await twInfo();if(!list.length)throw"名稱查詢暫時無法使用，請改輸入股票代號。";
+      const hit=list.find(x=>x.stock_name===raw)||list.find(x=>x.stock_name.includes(raw));if(!hit)throw`找不到「${raw}」，請改輸入股票代號。`;id=hit.stock_id;name=hit.stock_name;cur="TWD"}
+    const r=await fetchStock(id,cur);if(r.data.length<30)throw`查不到 ${id} 的股價，請確認代號是否正確。`;
+    addQ(id,name,cur,r);saveQ();S.cur=id;S.view="tech";S.hover=null;try{localStorage.setItem("stk-cur",id)}catch(er){}
+    $("#q").value="";m.textContent=`已加入 ${name}（${id}），資料到 ${r.data.at(-1).t}。只存在這個瀏覽器，別人看不到。`;all();
+  }catch(err){m.className="msg down";m.textContent=typeof err==="string"?err:"查詢失敗：FinMind 暫時連不上，或這小時的免費查詢次數用完了，請稍後再試。"}
+  finally{$("#qform button").disabled=false}});
+if(REAL){$("#impnote").textContent="想看清單以外的股票，用最上面的「查股票」輸入代號最方便。也可以從證交所或 Yahoo 財經下載歷史股價 CSV，選檔或直接貼上，技術指標和選股條件都會自動算。";$$(".banner.demo").forEach(b=>b.hidden=true);$("#src").textContent=`資料來源：FinMind、FRED。最後更新 ${REAL.updated}。本工具僅供學習參考，不構成投資建議。`;if(REAL.twEconManual)$("#econban").textContent="美國 CPI、PPI、非農、利率來自 FRED。台灣出口、PMI、景氣燈號與公布日期是手動填在 config.json 的數字（預設是範例），請依官方公告每月更新。"}
 all();
+/* 之前查過的股票：開網頁時重新抓最新資料 */
+let want=null;try{want=localStorage.getItem("stk-cur")}catch(e){}
+for(const x of loadQ()){if(S.stocks.some(s=>s.id===x.id&&!s.q))continue;
+  try{const r=await fetchStock(x.id,x.cur);if(r.data.length>=30){addQ(x.id,x.name,x.cur,r);if(want===x.id)S.cur=x.id;all()}}catch(e){}}
 })();
 </script>
