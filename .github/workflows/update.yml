@@ -3,6 +3,7 @@ name: 每日更新股票資料
 on:
   schedule:
     - cron: "40 14 * * 1-5"   # 台灣時間週一到週五晚上 22:40（融資融券公布後）
+    - cron: "30 6 * * 1-5"    # 台灣時間週一到週五下午 14:30（收盤後）
   workflow_dispatch:           # 可以在 Actions 頁面手動按「Run workflow」
   push:
     branches: [main]
