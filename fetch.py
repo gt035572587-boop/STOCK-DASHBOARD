@@ -114,12 +114,31 @@ def tw_stock(sid, name):
         dealer = p.get("Dealer_self", 0) + p.get("Dealer_Hedging", 0)
         d.append(dealer if ("Dealer_self" in p or "Dealer_Hedging" in p) else p.get("Dealer", 0))
     # 融資融券（張）
-    mg_map, sh_map = {}, {}
-    for x in fm("TaiwanStockMarginPurchaseShortSale", sid):
+    mg_map, sh_map, lim = {}, {}, None
+    for x in sorted(fm("TaiwanStockMarginPurchaseShortSale", sid), key=lambda x: x["date"]):
         mg_map[x["date"]] = x.get("MarginPurchaseTodayBalance")
         sh_map[x["date"]] = x.get("ShortSaleTodayBalance")
+        lim = x.get("MarginPurchaseLimit") or lim
     chip = {"f": f, "t": t, "d": d, "mg": ffill(dates, mg_map, 0), "sh": ffill(dates, sh_map, 0)}
-    return {"id": sid, "name": name, "cur": "TWD", "data": rows, "chip": chip, "major": tw_major(sid)}
+    return {"id": sid, "name": name, "cur": "TWD", "data": rows, "chip": chip, "major": tw_major(sid),
+            "risk": tw_risk(sid, dates, lim)}
+
+
+def tw_risk(sid, dates, lim):
+    """風險評分要用的資料：融資限額、當沖量、近 3 年本益比、最新營業現金流。"""
+    dtv = {x["date"]: round((g(x, "Volume") or 0) / 1000)
+           for x in fm("TaiwanStockDayTrading", sid, start=(TODAY - dt.timedelta(days=60)).isoformat())}
+    per = sorted((x["date"], round(x["PER"], 2)) for x in
+                 fm("TaiwanStockPER", sid, start=(TODAY - dt.timedelta(days=3 * 366)).isoformat())
+                 if x.get("PER") is not None)
+    cfo, cfo_date = None, None
+    for x in sorted(fm("TaiwanStockCashFlowsStatement", sid, start=(TODAY - dt.timedelta(days=500)).isoformat()),
+                    key=lambda x: x["date"]):
+        if x.get("type") in ("CashFlowsFromOperatingActivities", "NetCashInflowFromOperatingActivities"):
+            cfo, cfo_date = x.get("value"), x["date"]
+    tail = dates[-30:]
+    return {"mlim": lim, "dt_dates": tail, "dt": [dtv.get(d) for d in tail],
+            "per": [[d, v] for d, v in per], "cfo": cfo, "cfo_date": cfo_date}
 
 
 def tw_major(sid):
