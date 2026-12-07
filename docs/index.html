@@ -386,7 +386,7 @@ function genMajor(st){
   return{br,wk,big,mon,dir};
 }
 if(REAL)REAL.stocks.forEach(x=>{if(!x.data||x.data.length<30)return;const tw=x.cur==="TWD";
-  S.stocks.push({id:x.id,name:x.name,cur:x.cur,mk:tw?"台股":"美股",unit:tw?"張":"股",sample:false,real:true,data:x.data.map(a=>({t:a[0],o:a[1],h:a[2],l:a[3],c:a[4],v:a[5]})),chip:x.chip||null,major:x.major||null})});
+  const cm=x.kind==="cmd";S.stocks.push({id:x.id,name:x.name,cur:x.cur,pu:x.pu||"",mk:cm?"原物料":tw?"台股":"美股",unit:cm?"口":tw?"張":"股",sample:false,real:true,data:x.data.map(a=>({t:a[0],o:a[1],h:a[2],l:a[3],c:a[4],v:a[5]})),chip:x.chip||null,major:x.major||null})});
 if(REAL&&S.stocks.length&&!S.stocks.some(x=>x.id===S.cur))S.cur=S.stocks[0].id;
 if(!REAL)SAMPLES.forEach(([id,name,cur,seed,p0,vol,drift,v0])=>{const st={id,name,cur,seed,p0,vol,drift,v0,mk:cur==="TWD"?"台股":"美股",unit:cur==="TWD"?"張":"股",sample:true};st.data=gen(st);if(cur==="TWD"){st.chip=genChip(st);st.major=genMajor(st)}S.stocks.push(st)});
 const M=REAL?REAL.market:(()=>{const tw=S.stocks.filter(x=>x.chip),[,g]=mkr(99),o={F:[],FX:[],SF:[],ST:[],SD:[],EF:[],taiex:[],mg:[],sh:[],pcr:[],maint:[]};let fut=-26000,fx=31.4,ix=21000,mg=7e6,sh=3e5,mt=165;
@@ -494,7 +494,7 @@ function stockHead(){
   let h=`${st.name} 近${R[1]}${rp>=0?"上漲":"下跌"} ${Math.abs(rp).toFixed(1)}%`+(m20?`，${last.c>=m20?"站在月線之上":"跌破月線"}`:"");
   if(S.view==="major"&&st.major){const b=st.major.big,d4=b.at(-1)-b.at(-5);h=`${st.name} 千張大戶持股 ${b.at(-1).toFixed(1)}%，4 週${d4>=0?"增加":"減少"} ${Math.abs(d4).toFixed(2)} 個百分點`}
   if(S.view==="chip"&&st.chip){const s=streak(st.chip.f);h=`${st.name} 外資${s>0?"連買":"連賣"} ${Math.abs(s)} 天，近5日法人合計${fz(sum(st.chip.f,5)+sum(st.chip.t,5)+sum(st.chip.d,5))} 張`}
-  setHead(`${st.mk}　${st.sample||st.real?st.id+"　":""}${st.cur?st.cur+"　":""}${last.t} 收盤${st.sample?"　示範資料":""}`,h,fp(last.c),`${dc>=0?"▲":"▼"} ${fp(Math.abs(dc))}　${pct(dp)}`,cls(dc));
+  setHead(`${st.mk}　${st.sample||st.real?st.id+"　":""}${st.pu?st.pu+"　":st.cur?st.cur+"　":""}${last.t} 收盤${st.sample?"　示範資料":""}`,h,fp(last.c),`${dc>=0?"▲":"▼"} ${fp(Math.abs(dc))}　${pct(dp)}`,cls(dc));
 }
 
 /* ---------- charts ---------- */
