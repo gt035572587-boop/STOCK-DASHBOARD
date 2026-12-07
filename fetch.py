@@ -150,6 +150,70 @@ def us_stock(sid, name):
     return {"id": sid, "name": name, "cur": "USD", "data": rows, "chip": None, "major": None}
 
 
+# ---------------------------------------------------------------- 原物料（金價、油價）
+def yahoo(symbol):
+    """Yahoo Finance 日線（不需要金鑰）。回傳 [[date, o, h, l, c, v]]。"""
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(symbol)}?range=2y&interval=1d"
+    for attempt in range(3):
+        try:
+            r = json.loads(http_get(url, {"User-Agent": "Mozilla/5.0"}))["chart"]["result"][0]
+            off = r["meta"].get("gmtoffset", 0)
+            q = r["indicators"]["quote"][0]
+            rows = {}
+            for i, ts in enumerate(r.get("timestamp") or []):
+                c = q["close"][i]
+                if c is None:
+                    continue
+                d = dt.datetime.fromtimestamp(ts + off, dt.timezone.utc).date().isoformat()
+                o, h, l = (q[k][i] if q[k][i] is not None else c for k in ("open", "high", "low"))
+                rows[d] = [d, round(o, 2), round(h, 2), round(l, 2), round(c, 2), q["volume"][i] or 0]
+            return [rows[d] for d in sorted(rows)]
+        except Exception as e:
+            log(f"[Yahoo] {symbol} 第 {attempt + 1} 次失敗: {e}")
+            time.sleep(5)
+    return []
+
+
+def close_only(pairs):
+    """只有收盤價時，開高低都用收盤價，成交量為 0。"""
+    return [[d, c, c, c, c, 0] for d, c in pairs]
+
+
+def commodity(kind, name, unit):
+    if kind == "gold":
+        rows = yahoo("GC=F")
+        if len(rows) < 30:  # 備援：FinMind 金價（盤中資料彙整成日線）
+            day = {}
+            for x in fm("GoldPrice", start=(TODAY - dt.timedelta(days=570)).isoformat()):
+                p = g(x, "Price")
+                if p:
+                    d = str(x["date"])[:10]
+                    o = day.get(d)
+                    day[d] = [d, o[1], max(o[2], p), min(o[3], p), p, 0] if o else [d, p, p, p, p, 0]
+            rows = [day[d] for d in sorted(day)]
+    elif kind == "wti":
+        rows = yahoo("CL=F")
+        if len(rows) < 30:  # 備援：FinMind，再不行用 FRED
+            rows = close_only(sorted((x["date"], g(x, "price")) for x in fm("CrudeOilPrices", "WTI") if g(x, "price")))
+        if len(rows) < 30:
+            rows = close_only(fred("DCOILWTICO"))
+    elif kind == "brent":
+        rows = yahoo("BZ=F")
+        if len(rows) < 30:
+            rows = close_only(sorted((x["date"], g(x, "price")) for x in fm("CrudeOilPrices", "Brent") if g(x, "price")))
+        if len(rows) < 30:
+            rows = close_only(fred("DCOILBRENTEU"))
+    else:
+        log(f"不認得的原物料 {kind}")
+        return None
+    rows = [r for r in rows if r[4] and r[4] > 0]  # 去掉 2020 年負油價這類異常值
+    if len(rows) < 30:
+        log(f"{name} 資料不足")
+        return None
+    return {"id": kind.upper(), "name": name, "cur": "USD", "kind": "cmd", "pu": unit,
+            "data": rows[-380:], "chip": None, "major": None}
+
+
 # ---------------------------------------------------------------- 大盤
 def market():
     tx = {x["date"]: x["close"] for x in fm("TaiwanStockPrice", "TAIEX") if x.get("close")}
@@ -369,6 +433,7 @@ def main():
         log("警告：沒有 FINMIND_TOKEN，會用未登入的較低次數限制")
     stocks = [s for s in (tw_stock(i, n) for i, n in CFG["tw_stocks"]) if s]
     stocks += [s for s in (us_stock(i, n) for i, n in CFG["us_stocks"]) if s]
+    stocks += [s for s in (commodity(*c) for c in CFG.get("commodities", [])) if s]
     mk, night = market()
     etf_list, flow = etfs(mk["dates"])
     mk["EF"] = flow
