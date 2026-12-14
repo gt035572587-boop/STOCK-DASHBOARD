@@ -92,7 +92,7 @@ def ffill(dates, mapping, default=None):
 
 
 # ---------------------------------------------------------------- 個股
-def tw_stock(sid, name, light=False):
+def tw_stock(sid, name, light=False, kind="inv"):
     rows = [
         [x["date"], x["open"], x["max"], x["min"], x["close"], round(x["Trading_Volume"] / 1000)]
         for x in fm("TaiwanStockPrice", sid)
@@ -122,7 +122,7 @@ def tw_stock(sid, name, light=False):
     chip = {"f": f, "t": t, "d": d, "mg": ffill(dates, mg_map, 0), "sh": ffill(dates, sh_map, 0)}
     asof = {"price": dates[-1], "inst": max(per) if per else None, "margin": max(mg_map) if mg_map else None}
     if light:  # 反向 ETF：不需要主力大戶與估值資料
-        return {"id": sid, "name": name, "cur": "TWD", "kind": "inv", "data": rows, "chip": chip, "major": None,
+        return {"id": sid, "name": name, "cur": "TWD", "kind": kind, "data": rows, "chip": chip, "major": None,
                 "risk": None, "asof": asof}
     return {"id": sid, "name": name, "cur": "TWD", "data": rows, "chip": chip, "major": tw_major(sid),
             "risk": tw_risk(sid, dates, lim), "asof": asof}
@@ -439,7 +439,7 @@ def scan(stocks):
     for st in stocks:
         c = st.get("chip")
         rows = st["data"]
-        if not c or len(rows) < 61 or st.get("kind") == "inv":
+        if not c or len(rows) < 61 or st.get("kind") in ("inv", "lev"):
             continue
         closes = [r[4] for r in rows]
         vols = [r[5] for r in rows]
@@ -484,11 +484,14 @@ def main():
     stocks += [s for s in (keep(us_stock(i, n), n) for i, n in CFG["us_stocks"]) if s]
     stocks += [s for s in (keep(commodity(*c), c[1]) for c in CFG.get("commodities", [])) if s]
     stocks += [s for s in (keep(tw_stock(i, n, light=True), n) for i, n in CFG.get("inverse_etfs", [])) if s]
+    stocks += [s for s in (keep(tw_stock(i, n, light=True, kind="lev"), n) for i, n in CFG.get("leveraged_etfs", [])) if s]
     mk, night = market()
     etf_list, flow = etfs(mk["dates"])
     mk["EF"] = flow
     inv_list, inv_flow = etfs(mk["dates"], "inverse_etfs")
     mk["IF"] = inv_flow
+    lev_list, lev_flow = etfs(mk["dates"], "leveraged_etfs")
+    mk["LF"] = lev_flow
     mk["RT"] = retail_mtx(mk["dates"])
     lamp = CFG["tw_econ"]["lamp"]
     data = {
@@ -500,6 +503,7 @@ def main():
         "risk": risk(night),
         "etfs": etf_list,
         "inverse": inv_list,
+        "leveraged": lev_list,
         "econ": econ(),
         "lamp": {"m": lamp["m"], "v": lamp["v"]},
         "events": CFG["events"],
