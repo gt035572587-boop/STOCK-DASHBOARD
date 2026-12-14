@@ -92,7 +92,7 @@ def ffill(dates, mapping, default=None):
 
 
 # ---------------------------------------------------------------- 個股
-def tw_stock(sid, name):
+def tw_stock(sid, name, light=False):
     rows = [
         [x["date"], x["open"], x["max"], x["min"], x["close"], round(x["Trading_Volume"] / 1000)]
         for x in fm("TaiwanStockPrice", sid)
@@ -121,6 +121,9 @@ def tw_stock(sid, name):
         lim = x.get("MarginPurchaseLimit") or lim
     chip = {"f": f, "t": t, "d": d, "mg": ffill(dates, mg_map, 0), "sh": ffill(dates, sh_map, 0)}
     asof = {"price": dates[-1], "inst": max(per) if per else None, "margin": max(mg_map) if mg_map else None}
+    if light:  # 反向 ETF：不需要主力大戶與估值資料
+        return {"id": sid, "name": name, "cur": "TWD", "kind": "inv", "data": rows, "chip": chip, "major": None,
+                "risk": None, "asof": asof}
     return {"id": sid, "name": name, "cur": "TWD", "data": rows, "chip": chip, "major": tw_major(sid),
             "risk": tw_risk(sid, dates, lim), "asof": asof}
 
@@ -340,10 +343,29 @@ def risk(night):
     }
 
 
-def etfs(dates):
+def retail_mtx(dates):
+    """小台散戶多空比（%）＝ −三大法人小台淨未平倉 ÷ 小台全市場未平倉。正數＝散戶偏多。"""
+    first = dates[0]
+    inst = {}
+    for x in fm("TaiwanFuturesInstitutionalInvestors", "MTX", start=first):
+        inst[x["date"]] = inst.get(x["date"], 0) + (x.get("long_open_interest_balance_volume") or 0) \
+            - (x.get("short_open_interest_balance_volume") or 0)
+    rows = fm("TaiwanFuturesDaily", "MTX", start=first)
+    if any(x.get("trading_session") == "position" for x in rows):
+        rows = [x for x in rows if x.get("trading_session") == "position"]
+    oi = {}
+    for x in rows:
+        oi[x["date"]] = oi.get(x["date"], 0) + (x.get("open_interest") or 0)
+    out = [round(-inst[d] / oi[d] * 100, 2) if d in inst and oi.get(d) else None for d in dates]
+    if not any(v is not None for v in out):
+        log("小台散戶多空比沒有資料")
+    return out
+
+
+def etfs(dates, key="etfs"):
     out, flow = [], [0.0] * len(dates)
     pos = {d: i for i, d in enumerate(dates)}
-    for sid, name in CFG["etfs"]:
+    for sid, name in CFG.get(key, []):
         px = {x["date"]: (x["close"], round(x["Trading_Volume"] / 1000)) for x in fm("TaiwanStockPrice", sid, start=dates[0]) if x.get("close")}
         if not px:
             out.append({"id": sid, "name": name, "data": [], "shares": []})
@@ -417,7 +439,7 @@ def scan(stocks):
     for st in stocks:
         c = st.get("chip")
         rows = st["data"]
-        if not c or len(rows) < 61:
+        if not c or len(rows) < 61 or st.get("kind") == "inv":
             continue
         closes = [r[4] for r in rows]
         vols = [r[5] for r in rows]
@@ -461,9 +483,13 @@ def main():
     stocks = [s for s in (keep(tw_stock(i, n), n) for i, n in CFG["tw_stocks"]) if s]
     stocks += [s for s in (keep(us_stock(i, n), n) for i, n in CFG["us_stocks"]) if s]
     stocks += [s for s in (keep(commodity(*c), c[1]) for c in CFG.get("commodities", [])) if s]
+    stocks += [s for s in (keep(tw_stock(i, n, light=True), n) for i, n in CFG.get("inverse_etfs", [])) if s]
     mk, night = market()
     etf_list, flow = etfs(mk["dates"])
     mk["EF"] = flow
+    inv_list, inv_flow = etfs(mk["dates"], "inverse_etfs")
+    mk["IF"] = inv_flow
+    mk["RT"] = retail_mtx(mk["dates"])
     lamp = CFG["tw_econ"]["lamp"]
     data = {
         "updated": NOW.strftime("%Y-%m-%d %H:%M"),
@@ -473,6 +499,7 @@ def main():
         "market": mk,
         "risk": risk(night),
         "etfs": etf_list,
+        "inverse": inv_list,
         "econ": econ(),
         "lamp": {"m": lamp["m"], "v": lamp["v"]},
         "events": CFG["events"],
