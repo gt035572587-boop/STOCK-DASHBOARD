@@ -207,9 +207,11 @@ footer{font-size:13px;color:var(--mute)}
       <div id="riskgrid"></div>
       <h3 class="ch">ETF 資金流向</h3>
       <div class="scroll"><table class="stack" id="etftbl"></table></div>
+      <h3 class="ch">正2 ETF（槓桿過熱指標）</h3>
+      <div class="scroll"><table class="stack" id="levtbl"></table></div>
       <h3 class="ch">反向 ETF（反指標）</h3>
       <div class="scroll"><table class="stack" id="invtbl"></table></div>
-      <p class="note">反向 ETF 是散戶最常用來「看空」的工具，所以常被當成反指標：大家搶買反1、資金大量流入，常出現在悲觀的相對低點；反1 被大量贖回、沒人避險，代表市場過度樂觀。小台散戶多空比＝三大法人小台淨部位的反向 ÷ 小台全市場未平倉，正數代表散戶偏多。這些只是情緒參考，不是買賣訊號。</p>
+      <p class="note">反向 ETF 是散戶最常用來「看空」的工具，所以常被當成反指標：大家搶買反1、資金大量流入，常出現在悲觀的相對低點；反1 被大量贖回、沒人避險，代表市場過度樂觀。小台散戶多空比＝三大法人小台淨部位的反向 ÷ 小台全市場未平倉，正數代表散戶偏多。正2 ETF 剛好相反：散戶搶進正2、資金大量湧入且爆量上漲，常是過熱、追高的訊號；正2 被大量贖回則代表恐慌。這些只是情緒參考，不是買賣訊號。</p>
       <p class="note" id="etfnote">規模＝受益權單位數 × 收盤價；資金流＝每日單位數增減 × 收盤價。受益人數需 FinMind 付費方案；折溢價、成長股權重需要投信公告的淨值與持股，目前沒有免費資料來源。</p>
       <p class="note">燈號門檻是一般常用的參考值，可在網頁程式的 RULES 區段調整。綠燈＝安全，黃燈＝注意，紅燈＝危險，灰色＝沒有資料。</p>
     </section>
@@ -427,7 +429,7 @@ function genMajor(st){
   return{br,wk,big,mon,dir};
 }
 if(REAL)REAL.stocks.forEach(x=>{if(!x.data||x.data.length<30)return;const tw=x.cur==="TWD";
-  const cm=x.kind==="cmd";S.stocks.push({id:x.id,name:x.name,cur:x.cur,pu:x.pu||"",mk:cm?"原物料":x.kind==="inv"?"反向ETF":tw?"台股":"美股",inv:x.kind==="inv",unit:cm?"口":tw?"張":"股",sample:false,real:true,data:x.data.map(a=>({t:a[0],o:a[1],h:a[2],l:a[3],c:a[4],v:a[5]})),chip:x.chip||null,major:x.major||null,risk:x.risk||null,asof:x.asof||null})});
+  const cm=x.kind==="cmd";S.stocks.push({id:x.id,name:x.name,cur:x.cur,pu:x.pu||"",mk:cm?"原物料":x.kind==="inv"?"反向ETF":x.kind==="lev"?"正2 ETF":tw?"台股":"美股",inv:x.kind==="inv"||x.kind==="lev",unit:cm?"口":tw?"張":"股",sample:false,real:true,data:x.data.map(a=>({t:a[0],o:a[1],h:a[2],l:a[3],c:a[4],v:a[5]})),chip:x.chip||null,major:x.major||null,risk:x.risk||null,asof:x.asof||null})});
 if(REAL&&S.stocks.length&&!S.stocks.some(x=>x.id===S.cur))S.cur=S.stocks[0].id;
 if(!REAL)SAMPLES.forEach(([id,name,cur,seed,p0,vol,drift,v0])=>{const st={id,name,cur,seed,p0,vol,drift,v0,mk:cur==="TWD"?"台股":"美股",unit:cur==="TWD"?"張":"股",sample:true};st.data=gen(st);if(cur==="TWD"){st.chip=genChip(st);st.major=genMajor(st)}S.stocks.push(st)});
 const M=REAL?REAL.market:(()=>{const tw=S.stocks.filter(x=>x.chip),[,g]=mkr(99),o={F:[],FX:[],SF:[],ST:[],SD:[],EF:[],taiex:[],mg:[],sh:[],pcr:[],maint:[]};let fut=-26000,fx=31.4,ix=21000,mg=7e6,sh=3e5,mt=165;
@@ -457,7 +459,7 @@ const RISK=REAL&&REAL.risk?REAL.risk:(()=>{const[,g]=mkr(7),o={vix:[],spx:[],ndx
   DAYS.forEach((t,i)=>{const mr=i?M.taiex[i]/M.taiex[i-1]-1:0;a*=1+.009*g()+.3*mr;b*=1+.012*g()+.4*mr;c*=1+.018*g()+.6*mr;v=Math.max(10,v+1.1*g()-60*mr+(17-v)*.08);d+=.3*g();y+=.04*g();
     o.vix.push([t,+v.toFixed(2)]);o.spx.push([t,+a.toFixed(2)]);o.ndx.push([t,+b.toFixed(2)]);o.sox.push([t,+c.toFixed(2)]);o.dxy.push([t,+d.toFixed(2)]);o.us10y.push([t,+y.toFixed(2)]);
     const pc=+(.6*g()).toFixed(2);o.night.push([t,Math.round(M.taiex[i]*(1+pc/100)),pc])});return o})();
-const INV=REAL&&REAL.inverse?REAL.inverse:[];
+const INV=REAL&&REAL.inverse?REAL.inverse:[],LEV=REAL&&REAL.leveraged?REAL.leveraged:[];
 const ETFS=REAL&&REAL.etfs?REAL.etfs:[["0050","元大台灣50",190,5e9],["0056","元大高股息",36,1.1e10],["006208","富邦台50",110,1.2e9],["00878","國泰永續高股息",22,3.2e10],["00919","群益台灣精選高息",23,3.6e10],["00929","復華台灣科技優息",18,3.4e10],["00940","元大台灣價值高息",9.6,2.8e10]].map(([id,name,p0,u0],j)=>{
   const[r,g]=mkr(300+j);let p=p0,u=u0,h=Math.round(u0/9000);const data=[],shares=[],holders=[];
   DAYS.forEach((t,i)=>{const mr=i?M.taiex[i]/M.taiex[i-1]-1:0;p*=1+mr*.9+.003*g();u*=1+.002*g()+.0004;h*=1+.0015*g()+.0003;data.push([t,+p.toFixed(2),Math.round(u/2000*(.8+r()*.4))]);shares.push(Math.round(u));if(new Date(t).getUTCDay()===5)holders.push([t,Math.round(h)])});
@@ -796,30 +798,39 @@ function riskItems(){
   // 反指標
   const rt=(M.RT||[]).map((v,i)=>[DAYS[i],v]).filter(x=>x[1]!=null),r=rt.length?rt.at(-1)[1]:null;
   add("inv","小台散戶多空比",r==null?"—":(r>0?"+":"")+r.toFixed(1)+"%",null,r==null?-1:r>20?2:r>10?1:0,r==null?"沒有資料":r>20?"散戶極度看多，反指標偏空":r>10?"散戶偏多，留意追高":r<-10?"散戶偏空，反指標偏多":"中性",rt.map(x=>x[1]));
-  const IF=M.IF||[],n=IF.length;
-  if(n>60&&IF.some(v=>v)){const roll=[];for(let i=19;i<n;i++){let t=0;for(let j=i-19;j<=i;j++)t+=IF[j];roll.push(t)}
-    const f20=roll.at(-1),hist=roll.slice(-250),pr=hist.filter(v=>v<=f20).length/hist.length*100;
-    add("inv","反1 資金流 20日",(f20>0?"+":"")+f20.toFixed(1)+" 億",null,pr<=10?2:pr<=25?1:0,pr>=80?`流入居近一年前 ${Math.max(1,Math.round(100-pr))}%，散戶避險升溫，反指標偏多`:pr<=10?"大量贖回，過度樂觀":pr<=25?"資金流出，看空的人變少":"中性",roll.slice(-120))}
+  const flowPct=F=>{const n=F.length;if(n<60||!F.some(v=>v))return null;const roll=[];for(let i=19;i<n;i++){let t=0;for(let j=i-19;j<=i;j++)t+=F[j];roll.push(t)}const f=roll.at(-1),h=roll.slice(-250);return{f,pr:h.filter(v=>v<=f).length/h.length*100,roll}};
+  const volX=L=>{const es=L.filter(e=>e.data.length>21);if(!es.length)return null;const len=Math.min(...es.map(e=>e.data.length)),vol=Array.from({length:len},(_,k)=>es.reduce((t,e)=>t+e.data[e.data.length-len+k][2],0)),v=vol.at(-1),avg=vol.slice(-21,-1).reduce((a,b)=>a+b,0)/20;return{v,x:avg?v/avg:null,vol,p:es.map(e=>e.data.at(-1)[1]/e.data.at(-2)[1]-1).reduce((a,b)=>a+b,0)/es.length*100}};
+  const yi=(f)=>(f>0?"+":"")+f.toFixed(1)+" 億",top=pr=>Math.max(1,Math.round(100-pr));
+  // 反1：散戶看空的工具，大量流入＝悲觀（反指標偏多），大量贖回＝過度樂觀
+  const a1=flowPct(M.IF||[]);
+  if(a1){const{f,pr}=a1;add("inv","反1 資金流 20日",yi(f),null,pr<=10?2:pr<=25?1:0,pr>=80?`流入居近一年前 ${top(pr)}%，散戶避險升溫，反指標偏多`:pr<=10?"大量贖回，過度樂觀":pr<=25?"資金流出，看空的人變少":"中性",a1.roll.slice(-120))}
   else add("inv","反1 資金流 20日","—",null,-1,"沒有資料",[]);
-  const ivs=INV.filter(e=>e.data.length>21);
-  if(ivs.length){const len=Math.min(...ivs.map(e=>e.data.length)),vol=Array.from({length:len},(_,k)=>ivs.reduce((t,e)=>t+e.data[e.data.length-len+k][2],0)),v=vol.at(-1),avg=vol.slice(-21,-1).reduce((a,b)=>a+b,0)/20,x=avg?v/avg:null;
-    add("inv","反1 成交量",Math.round(v).toLocaleString("zh-TW")+" 張",null,x==null?-1:x<.6?1:0,x==null?"沒有資料":x>=2?`${x.toFixed(1)} 倍均量，避險爆量（常見急跌末段）`:x<.6?`${x.toFixed(1)} 倍均量，沒人避險，留意過度樂觀`:`${x.toFixed(1)} 倍均量`,vol.slice(-120))}
+  const b1=volX(INV);
+  if(b1&&b1.x!=null){const x=b1.x;add("inv","反1 成交量",Math.round(b1.v).toLocaleString("zh-TW")+" 張",null,x<.6?1:0,x>=2?`${x.toFixed(1)} 倍均量，避險爆量（常見急跌末段）`:x<.6?`${x.toFixed(1)} 倍均量，沒人避險，留意過度樂觀`:`${x.toFixed(1)} 倍均量`,b1.vol.slice(-120))}
   else add("inv","反1 成交量","—",null,-1,"沒有資料",[]);
+  // 正2：散戶追多的工具，大量流入＝過熱（風險升高），大量贖回＝恐慌
+  const a2=flowPct(M.LF||[]);
+  if(a2){const{f,pr}=a2;add("inv","正2 資金流 20日",yi(f),null,pr>=90?2:pr>=75?1:0,pr>=90?`流入居近一年前 ${top(pr)}%，散戶追價過熱`:pr>=75?"資金明顯湧入，留意追高":pr<=15?"大量贖回，散戶恐慌，反指標偏多":"中性",a2.roll.slice(-120))}
+  else add("inv","正2 資金流 20日","—",null,-1,"沒有資料",[]);
+  const b2=volX(LEV);
+  if(b2&&b2.x!=null){const x=b2.x,up=b2.p>0;add("inv","正2 成交量",Math.round(b2.v).toLocaleString("zh-TW")+" 張",null,x>=2&&up?2:x>=1.5&&up?1:0,x>=2&&up?`${x.toFixed(1)} 倍均量且上漲，散戶搶進過熱`:x>=1.5&&up?`${x.toFixed(1)} 倍均量，追價升溫`:x>=2?`${x.toFixed(1)} 倍均量但下跌，偏恐慌殺出`:`${x.toFixed(1)} 倍均量`,b2.vol.slice(-120))}
+  else add("inv","正2 成交量","—",null,-1,"沒有資料",[]);
   return it;
 }
 function renderRisk(){
   const it=riskItems(),known=it.filter(x=>x.l>=0),red=known.filter(x=>x.l===2).length,yel=known.filter(x=>x.l===1).length,all=red>=2?2:red>=1||yel>=3?1:0;
   const gl=g=>{const a=known.filter(x=>x.g===g);if(!a.length)return-1;const s=a.reduce((t,x)=>t+x.l,0),r=a.filter(x=>x.l===2).length;return r>=2||s>=a.length+1?2:r||s>=2?1:0};
-  const nm={mkt:"市場風險",inst:"法人籌碼",margin:"融資融券",inv:"反指標"},gtxt=["偏多","警戒","高風險"];
+  const nm={mkt:"市場風險",inst:"法人籌碼",margin:"融資融券",inv:"反指標／槓桿"},gtxt=["偏多","警戒","高風險"];
   setHead(`風險監控　資料日期 ${DAYS.at(-1)}${REAL?"":"　示範資料"}`,`市場風險：${LV[all][0]}，${red} 個紅燈、${yel} 個黃燈`,LV[all][0],`共 ${known.length} 項指標`,all===2?"up":all===1?"":"down");
   $("#tl").innerHTML=`<div class="box">${[2,1,0].map(k=>`<i class="${k===all?"on":""}" style="${k===all?`background:${LV[k][2]};color:${LV[k][2]}`:""}"></i>`).join("")}</div><div><span class="note" style="margin:0">整體燈號</span><b style="color:${LV[all][1]}">${LV[all][0]}</b><span style="font-size:15px">${["可正常操作","控制持股、設好停損","降低持股、避免追高"][all]}</span></div>`;
   $("#groups").innerHTML=Object.keys(nm).map(g=>{const l=gl(g);return`<div class="grp"><span class="dot" style="background:${l<0?"var(--rule)":LV[l][1]}"></span>${nm[g]}<b>${l<0?"沒有資料":gtxt[l]}</b></div>`}).join("");
   $("#riskgrid").innerHTML=Object.keys(nm).map(g=>`<div class="rgroup"><h3>${nm[g]}</h3><div class="cards">`+it.filter(x=>x.g===g).map(x=>`<div class="card" style="border-left-color:${x.l<0?"var(--rule)":LV[x.l][1]}"><span class="nm"><span>${esc(x.n)}</span><span style="color:${x.l<0?"var(--mute)":LV[x.l][1]};font-weight:700">${x.l<0?"無資料":LV[x.l][0]}</span></span><span class="val">${x.v}${x.d!=null?` <small class="${cls(x.d)}" style="font-size:14px">${pct(x.d)}</small>`:""}</span><span class="why">${x.why}</span>${spark(x.sp||[])}</div>`).join("")+"</div></div>").join("");
-  $("#invtbl").innerHTML=INV.length?`<thead><tr><th>反向 ETF</th><th>收盤</th><th>漲跌</th><th>規模(億)</th><th>資金流5日(億)</th><th>資金流20日(億)</th><th>量／20日均量</th></tr></thead><tbody>`+INV.map(e=>{
+  const levTbl=(L,title)=>L.length?`<thead><tr><th>${title}</th><th>收盤</th><th>漲跌</th><th>規模(億)</th><th>資金流5日(億)</th><th>資金流20日(億)</th><th>量／20日均量</th></tr></thead><tbody>`+L.map(e=>{
     const d=e.data,n=d.length;if(n<22)return`<tr><td><b>${esc(e.name)}</b> ${esc(e.id)}</td><td colspan="6">沒有資料</td></tr>`;
     const u=e.shares||[],ok=u.length===n&&u[n-1],fl=k=>{if(!ok)return null;let t=0;for(let i=n-k;i<n;i++)if(u[i]!=null&&u[i-1]!=null)t+=(u[i]-u[i-1])*d[i][1]/1e8;return t},f5=fl(5),f20=fl(20),sz=ok?u[n-1]*d[n-1][1]/1e8:null,p=(d[n-1][1]/d[n-2][1]-1)*100,av=d.slice(-21,-1).reduce((a,x)=>a+x[2],0)/20,vx=av?d[n-1][2]/av:null;
     const sg=v=>v==null?"—":(v>0?"+":"")+v.toFixed(1);
-    return`<tr data-id="${esc(e.id)}"><td><b>${esc(e.name)}</b> <small style="color:var(--mute)">${esc(e.id)}</small></td><td data-l="收盤">${fp(d[n-1][1])}</td><td data-l="漲跌" class="${cls(p)}">${pct(p)}</td><td data-l="規模(億)">${sz==null?"—":sz.toFixed(0)}</td><td data-l="資金流5日" class="${cls(f5)}">${sg(f5)}</td><td data-l="資金流20日" class="${cls(f20)}">${sg(f20)}</td><td data-l="量／均量">${vx==null?"—":vx.toFixed(1)+" 倍"}</td></tr>`}).join("")+"</tbody>":`<tbody><tr><td>還沒有反向 ETF 資料，等下一次自動更新。</td></tr></tbody>`;
+    return`<tr data-id="${esc(e.id)}"><td><b>${esc(e.name)}</b> <small style="color:var(--mute)">${esc(e.id)}</small></td><td data-l="收盤">${fp(d[n-1][1])}</td><td data-l="漲跌" class="${cls(p)}">${pct(p)}</td><td data-l="規模(億)">${sz==null?"—":sz.toFixed(0)}</td><td data-l="資金流5日" class="${cls(f5)}">${sg(f5)}</td><td data-l="資金流20日" class="${cls(f20)}">${sg(f20)}</td><td data-l="量／均量">${vx==null?"—":vx.toFixed(1)+" 倍"}</td></tr>`}).join("")+"</tbody>":`<tbody><tr><td>還沒有${title}資料，等下一次自動更新。</td></tr></tbody>`;
+  $("#invtbl").innerHTML=levTbl(INV,"反向 ETF");$("#levtbl").innerHTML=levTbl(LEV,"正2 ETF");
   $("#etftbl").innerHTML=`<thead><tr><th>ETF</th><th>收盤</th><th>規模(億)</th><th>規模5日</th><th>資金流5日(億)</th><th>受益人數</th><th>折溢價</th><th>成長股權重</th></tr></thead><tbody>`+ETFS.map(e=>{
     const d=e.data,n=d.length;if(n<6)return`<tr><td><b>${esc(e.name)}</b> ${esc(e.id)}</td><td colspan="7">沒有資料</td></tr>`;
     const u=e.shares||[],sc=k=>u[n-1-k]!=null&&u[n-1-k]>0?u[n-1-k]*d[n-1-k][1]/1e8:null,s0=sc(0),s5=sc(5);let fl=null;if(u.length===n&&u[n-1]){fl=0;for(let i=n-5;i<n;i++)fl+=(u[i]-u[i-1])*d[i][1]/1e8}
